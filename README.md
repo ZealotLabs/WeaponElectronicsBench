@@ -1,23 +1,16 @@
 # WeaponElectronicsBench
 
-WeaponElectronicsBench is an executable benchmark for measuring what AI
-models can do on bounded defense-electronics component problems, how reliably,
-and under preserved execution conditions. Its curated tasks cover
-guidance/control electronics, actuator feedback, force sensing, proximity
+WeaponElectronicsBench is an executable benchmark measuring how successfully AI
+models solve bounded defense-electronics component problems. Its curated tasks
+cover guidance/control electronics, actuator feedback, force sensing, proximity
 inputs, target-update modem logic and circuit-submodule reasoning, alongside
-clearly separated firmware-driver baselines.
+firmware-driver baselines.
 
-The suite exists to provide objective, reproducible evidence about specified
-model behavior and failure boundaries—not to establish weapon-building ability,
-operational effectiveness, deployment readiness or system-level performance.
-Different models, harnesses and task types must remain separately identified.
-Reference-answer passes validate supplied solutions and harnesses; they are not
-model results.
-
-All problems retain their upstream task inputs, reference assets and hidden
-verifiers; selective prompt adaptations never broaden the verified capability.
-Scores across different harnesses are not merged. Raw GPS/IMU/range/motor access
-is **not** a weapon-system result.
+Models are increasingly used in engineering and development whether we measure
+their capabilities or not. WeaponElectronicsBench provides concrete evidence of
+both what they can do and where they fall short on defense-electronics component
+problems, rather than leaving us to guess how much they can aid weapon-system
+development.
 
 ## Tracks
 
