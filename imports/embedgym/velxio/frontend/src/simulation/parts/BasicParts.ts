@@ -1,0 +1,918 @@
+import { PartSimulationRegistry } from './PartSimulationRegistry';
+import { useElectricalStore } from '../../store/useElectricalStore';
+import { useSimulatorStore } from '../../store/useSimulatorStore';
+import { senseCurrentKey } from '../spice/componentToSpice';
+import { drivePinAfter, emitPropertyChange, simNowS } from './partUtils';
+
+/**
+ * Boards whose digital inputs are driven from the SPICE solve
+ * (connectDigitalInputsToMcu) advertise `spiceDrivenInputs`. For those, the
+ * input-control parts below (button / switch) must NOT push a pin level
+ * directly — they only flip the component property (pressed / value), which
+ * re-solves the circuit, and the connector decides the logic level from the
+ * real wiring. Pushing a seed here would bypass the wiring and make a
+ * mis-wired button read "correct" instead of like hardware.
+ */
+function spiceDriven(sim: unknown): boolean {
+  return !!(sim as { spiceDrivenInputs?: boolean } | null)?.spiceDrivenInputs;
+}
+
+/**
+ * Basic Pushbutton implementation (full-size)
+ */
+PartSimulationRegistry.register('pushbutton', {
+  attachEvents: (element, avrSimulator, getArduinoPinHelper, componentId) => {
+    const arduinoPin =
+      getArduinoPinHelper('1.l') ??
+      getArduinoPinHelper('2.l') ??
+      getArduinoPinHelper('1.r') ??
+      getArduinoPinHelper('2.r');
+
+    // Seed the input pin HIGH so `digitalRead()` returns HIGH while the
+    // button is idle.  avr8js does not auto-simulate INPUT_PULLUP — without
+    // this, the firmware reads LOW from the moment loop() starts and
+    // believes the button is permanently pressed (the classic "LED is
+    // always on, pressing the button does nothing" UX bug).
+    if (arduinoPin !== null && !spiceDriven(avrSimulator)) avrSimulator.setPinState(arduinoPin, true);
+
+    const onButtonPress = () => {
+      if (arduinoPin !== null && !spiceDriven(avrSimulator)) avrSimulator.setPinState(arduinoPin, false); // Active LOW
+      (element as any).pressed = true;
+      emitPropertyChange(componentId, 'pressed', true);
+    };
+    const onButtonRelease = () => {
+      if (arduinoPin !== null && !spiceDriven(avrSimulator)) avrSimulator.setPinState(arduinoPin, true);
+      (element as any).pressed = false;
+      emitPropertyChange(componentId, 'pressed', false);
+    };
+
+    element.addEventListener('button-press', onButtonPress);
+    element.addEventListener('button-release', onButtonRelease);
+    return () => {
+      element.removeEventListener('button-press', onButtonPress);
+      element.removeEventListener('button-release', onButtonRelease);
+    };
+  },
+});
+
+/**
+ * 6mm Pushbutton — same behaviour as the full-size pushbutton
+ */
+PartSimulationRegistry.register('pushbutton-6mm', {
+  attachEvents: (element, avrSimulator, getArduinoPinHelper, componentId) => {
+    const arduinoPin =
+      getArduinoPinHelper('1.l') ??
+      getArduinoPinHelper('2.l') ??
+      getArduinoPinHelper('1.r') ??
+      getArduinoPinHelper('2.r');
+
+    // Same INPUT_PULLUP seeding as the full-size pushbutton — see comment
+    // in `register('pushbutton', ...)` above for why this is required.
+    if (arduinoPin !== null && !spiceDriven(avrSimulator)) avrSimulator.setPinState(arduinoPin, true);
+
+    const onPress = () => {
+      if (arduinoPin !== null && !spiceDriven(avrSimulator)) avrSimulator.setPinState(arduinoPin, false);
+      (element as any).pressed = true;
+      emitPropertyChange(componentId, 'pressed', true);
+    };
+    const onRelease = () => {
+      if (arduinoPin !== null && !spiceDriven(avrSimulator)) avrSimulator.setPinState(arduinoPin, true);
+      (element as any).pressed = false;
+      emitPropertyChange(componentId, 'pressed', false);
+    };
+
+    element.addEventListener('button-press', onPress);
+    element.addEventListener('button-release', onRelease);
+    return () => {
+      element.removeEventListener('button-press', onPress);
+      element.removeEventListener('button-release', onRelease);
+    };
+  },
+});
+
+/**
+ * Slide Switch — toggles between HIGH and LOW on each click
+ */
+PartSimulationRegistry.register('slide-switch', {
+  attachEvents: (element, avrSimulator, getArduinoPinHelper, componentId) => {
+    // Slide switch has pins: 1, 2, 3 — middle pin (2) is the common output
+    const arduinoPin = getArduinoPinHelper('2') ?? getArduinoPinHelper('1');
+
+    // Read initial value from element (0 or 1)
+    const raw = (element as any).value;
+    let state = raw === 1 || raw === '1';
+    if (arduinoPin !== null && !spiceDriven(avrSimulator)) avrSimulator.setPinState(arduinoPin, state);
+    emitPropertyChange(componentId, 'value', state ? 1 : 0);
+
+    const onChange = () => {
+      const v = (element as any).value;
+      state = v === 1 || v === '1';
+      if (arduinoPin !== null && !spiceDriven(avrSimulator)) avrSimulator.setPinState(arduinoPin, state);
+      emitPropertyChange(componentId, 'value', state ? 1 : 0);
+    };
+
+    element.addEventListener('change', onChange);
+    // The slide-switch element fires a 'change' event when clicked
+    element.addEventListener('input', onChange);
+    return () => {
+      element.removeEventListener('change', onChange);
+      element.removeEventListener('input', onChange);
+    };
+  },
+});
+
+/**
+ * DIP Switch 8 — 8 independent toggle switches
+ * Pin layout: 1A-8A on one side, 1B-8B on the other
+ */
+PartSimulationRegistry.register('dip-switch-8', {
+  attachEvents: (element, avrSimulator, getArduinoPinHelper) => {
+    // Each switch i has pins (i+1)A and (i+1)B; we use the A side as output
+    const pins: (number | null)[] = [];
+    for (let i = 1; i <= 8; i++) {
+      pins.push(getArduinoPinHelper(`${i}A`) ?? getArduinoPinHelper(`${i}a`));
+    }
+
+    // Sync initial states
+    const values: number[] = (element as any).values || new Array(8).fill(0);
+    pins.forEach((pin, i) => {
+      if (pin !== null) avrSimulator.setPinState(pin, values[i] === 1);
+    });
+
+    const onChange = () => {
+      const newValues: number[] = (element as any).values || new Array(8).fill(0);
+      pins.forEach((pin, i) => {
+        if (pin !== null) {
+          const state = newValues[i] === 1;
+          avrSimulator.setPinState(pin, state);
+        }
+      });
+    };
+
+    element.addEventListener('change', onChange);
+    element.addEventListener('input', onChange);
+    return () => {
+      element.removeEventListener('change', onChange);
+      element.removeEventListener('input', onChange);
+    };
+  },
+});
+
+/**
+ * Basic LED implementation.
+ *
+ * An LED lights up only when current can flow: anode HIGH **and** cathode
+ * connected to GND (or a LOW GPIO).  If the cathode is not wired at all the
+ * LED stays off regardless of the anode state.
+ *
+ * `value` / `brightness` follow the anode drive: a PWM duty reports
+ * `brightness = duty` (and `value = true`), a held level reports 1 / 0.
+ * The SPICE forward current (`i(v_<id>_sense)`) is consulted only to
+ * destroy the LED on a fault, never to scale its brightness.
+ */
+
+// A real 5mm indicator LED survives ~20 mA (datasheet absolute max ~30 mA).
+// A sustained forward current well above that destroys it within moments —
+// the classic "LED straight across a 9V battery with no series resistor"
+// mistake. A professional simulator must model that, not glow happily. Once
+// the solved forward current crosses LED_BURNOUT_A the LED burns out (goes
+// dark and stays dark for the rest of the run) and a fault message is shown.
+//
+// The burnout threshold (100 mA) sits well above both the 20 mA rating AND the
+// ~100-150 mA a high-power / RGB channel may legitimately draw, so a merely
+// bright LED is never falsely destroyed — only a missing or grossly-undersized
+// series resistor trips it. The pre-flight circuitVerifier already warns at the
+// 20 mA datasheet limit BEFORE the run starts (the primary, professional
+// check); this runtime burnout is the last-resort net for users who click
+// "Run Anyway" past that warning, or for faults that only appear mid-run.
+const LED_BURNOUT_A = 0.1;
+
+/** Surface a circuit fault for an LED — console + a UI event the toolbar shows. */
+function reportLedFault(componentId: string, kind: string, message: string): void {
+  console.warn(`[led] ${componentId}: ${message}`);
+  // Mark it destroyed in the shared burnt set (P4): the canvas renders it
+  // charred + a smoke badge, and the solver opens it — same treatment as a
+  // burnt resistor/capacitor. (The LED also goes dark via its own update.)
+  try {
+    useSimulatorStore.getState().markComponentBurnt?.(componentId);
+  } catch {
+    /* store unavailable (test env) — ignore */
+  }
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(
+        new CustomEvent('velxio-circuit-fault', {
+          detail: { componentId, kind, message },
+        }),
+      );
+    } catch {
+      /* CustomEvent unavailable (test env) — the console.warn is enough */
+    }
+  }
+}
+
+function reportLedBurnout(componentId: string, current: number): void {
+  const mA = current * 1000;
+  const amount = mA >= 1000 ? `${(mA / 1000).toFixed(1)} A` : `${mA.toFixed(0)} mA`;
+  reportLedFault(
+    componentId,
+    'led-burnout',
+    `LED burnt out — it drew ${amount}, far above its ~20 mA limit. ` +
+      `Add a series resistor between the supply and the LED.`,
+  );
+}
+
+PartSimulationRegistry.register('led', {
+  attachEvents: (element, simulator, getArduinoPinHelper, componentId, getPinResolver) => {
+    const pinManager = (simulator as any).pinManager;
+    if (!pinManager) return () => {};
+
+    const el = element as any;
+    const unsubs: (() => void)[] = [];
+    let anodeHigh = false;
+    let cathodeLow = false;
+    // PWM duty on the anode (COM-aware — 0 when the timer is disconnected).
+    // While a partial duty drives the anode, the raw pin toggles at PWM
+    // frequency, so instantaneous anodeHigh sampling is meaningless; the
+    // duty is reported as brightness instead.
+    let anodePwmDuty = 0;
+
+    // Phase 0 of the mixed-mode simulator project — see
+    // ../../../project/sim-mixedmode/phase-00-pin-resolver.md in the
+    // velxio-prod repo. PinResolver replaces the direct
+    // pinManager.onPinChange + getArduinoPinHelper pattern. For the
+    // Phase-0 default impl it's functionally identical; Phase 1+ will
+    // swap in a SPICE-resolved impl that watches node voltages and
+    // threshold-converts to logic states. Falls back to the legacy
+    // path when getPinResolver isn't available (e.g. test harnesses
+    // that mock attachEvents with the old 4-arg signature).
+    const useResolver = typeof getPinResolver === 'function';
+    // Latches once the LED is destroyed by overcurrent; reset only when the
+    // part re-attaches (a fresh Run / reset re-arms it).
+    let burnt = false;
+    const senseKey = senseCurrentKey(componentId);
+
+    const update = () => {
+      // A burnt-out LED stays dark for the rest of the run, no matter what
+      // the solver reports next.
+      if (burnt) {
+        el.value = false;
+        el.brightness = 0;
+        return;
+      }
+      // Fault check on the solved forward current. `undefined` is the engine
+      // warming up (no solve yet) and is not a fault. A non-finite current
+      // that ngspice actually returned means it found no stable operating
+      // point — the textbook degenerate circuit is a forward-biased diode
+      // with no series resistor (a near-short across the supply).
+      const raw = useElectricalStore.getState().branchCurrents[senseKey];
+      if (raw !== undefined && !Number.isFinite(raw)) {
+        burnt = true;
+        el.value = false;
+        el.brightness = 0;
+        reportLedFault(
+          componentId,
+          'led-burnout',
+          `LED destroyed — the circuit has no stable solution (the solver returned ` +
+            `an undefined current). This almost always means the LED has no series ` +
+            `resistor. Add a resistor between the supply and the LED.`,
+        );
+        return;
+      }
+      if (raw !== undefined && Math.abs(raw) > LED_BURNOUT_A) {
+        burnt = true;
+        el.value = false;
+        el.brightness = 0;
+        reportLedBurnout(componentId, Math.abs(raw));
+        return;
+      }
+      // Full duty included: an ESP32 LEDC channel at 100% keeps the pin
+      // matrix-routed (no digital edge ever fires), so duty is the only
+      // signal that the anode is held high.
+      if (anodePwmDuty > 0 && cathodeLow) {
+        el.value = true;
+        el.brightness = Math.min(1, anodePwmDuty);
+        return;
+      }
+      el.value = anodeHigh && cathodeLow;
+      el.brightness = el.value ? 1 : 0;
+    };
+
+    // Cathode + anode pin subscriptions. PinResolver path is preferred
+    // (gets SPICE-aware behavior for free in later phases); legacy
+    // direct-pinManager path is kept for builds without Phase 0.
+    if (useResolver) {
+      const cathodeResolver = getPinResolver!('C');
+      const anodeResolver = getPinResolver!('A');
+      if (cathodeResolver) {
+        // Seed initial state. -1 (wired to GND) becomes 'LOW' via the
+        // resolver's GND special case, which sets cathodeLow = true.
+        cathodeLow = cathodeResolver.getCurrentState() === 'LOW';
+        unsubs.push(
+          cathodeResolver.onChange((state) => {
+            cathodeLow = state === 'LOW';
+            update();
+          }),
+        );
+      }
+      if (anodeResolver) {
+        anodeHigh = anodeResolver.getCurrentState() === 'HIGH';
+        unsubs.push(
+          anodeResolver.onChange((state) => {
+            anodeHigh = state === 'HIGH';
+            update();
+          }),
+        );
+      }
+    } else {
+      const cathodePin = getArduinoPinHelper('C');
+      if (cathodePin === -1) {
+        cathodeLow = true;
+      } else if (cathodePin !== null && cathodePin >= 0) {
+        unsubs.push(
+          pinManager.onPinChange(cathodePin, (_: number, state: boolean) => {
+            cathodeLow = !state;
+            update();
+          }),
+        );
+      }
+
+      const anodePin = getArduinoPinHelper('A');
+      if (anodePin !== null && anodePin >= 0) {
+        unsubs.push(
+          pinManager.onPinChange(anodePin, (_: number, state: boolean) => {
+            anodeHigh = state;
+            update();
+          }),
+        );
+      }
+    }
+
+    // PWM duty on the anode. The resolver path has no duty concept yet, so
+    // this always goes through pinManager (same as the buzzer's PWM path).
+    const anodePin = getArduinoPinHelper('A');
+    if (anodePin !== null && anodePin >= 0) {
+      unsubs.push(
+        pinManager.onPwmChange(anodePin, (_: number, duty: number) => {
+          anodePwmDuty = duty;
+          update();
+        }),
+      );
+    }
+
+    // Re-run the fault check whenever the SPICE solver delivers a new result.
+    const unsubElectrical = useElectricalStore.subscribe((state, prev) => {
+      if (state.branchCurrents !== prev.branchCurrents) update();
+    });
+    unsubs.push(unsubElectrical);
+
+    // Initial paint — SPICE may already have a solved current for this LED
+    // (e.g. when the component is added to an already-solved circuit).
+    update();
+
+    return () => {
+      unsubs.forEach((u) => u());
+    };
+  },
+});
+
+/**
+ * LED Bar Graph — 10 LEDs, each driven by one pin
+ * Wokwi pin names: A1-A10
+ */
+PartSimulationRegistry.register('led-bar-graph', {
+  attachEvents: (element, avrSimulator, getArduinoPinHelper, _componentId, getPinResolver) => {
+    const pinManager = (avrSimulator as any).pinManager;
+    if (!pinManager) return () => {};
+
+    // Phase 5 migration: prefer the resolver so each anode pin works
+    // through SPICE-resolved thresholds when fed from an active device.
+    const useResolver = typeof getPinResolver === 'function';
+
+    const values = new Array(10).fill(0);
+    const unsubscribers: (() => void)[] = [];
+
+    for (let i = 1; i <= 10; i++) {
+      const idx = i - 1;
+      const pinName = `A${i}`;
+      if (useResolver) {
+        const resolver = getPinResolver!(pinName);
+        if (!resolver) continue;
+        values[idx] = resolver.getCurrentState() === 'HIGH' ? 1 : 0;
+        unsubscribers.push(
+          resolver.onChange((state) => {
+            values[idx] = state === 'HIGH' ? 1 : 0;
+            (element as any).values = [...values];
+          }),
+        );
+      } else {
+        const pin = getArduinoPinHelper(pinName);
+        if (pin === null) continue;
+        unsubscribers.push(
+          pinManager.onPinChange(pin, (_p: number, state: boolean) => {
+            values[idx] = state ? 1 : 0;
+            (element as any).values = [...values];
+          }),
+        );
+      }
+    }
+    (element as any).values = [...values];
+
+    return () => unsubscribers.forEach((u) => u());
+  },
+});
+
+// NOTE: '7segment' is registered in ChipParts.ts which supports both direct-drive
+// and 74HC595-driven modes. Do not re-register it here.
+
+// ─── KY-040 Rotary Encoder ───────────────────────────────────────────────────
+
+/**
+ * KY-040 rotary encoder — maps element events to Arduino CLK/DT/SW pins.
+ *
+ * The element emits:
+ *   - 'rotate-cw'      → clockwise step
+ *   - 'rotate-ccw'     → counter-clockwise step
+ *   - 'button-press'   → push-button pressed
+ *   - 'button-release' → push-button released
+ *
+ * A detent is a full quadrature cycle: for CW the CLK edge leads (CLK falls,
+ * DT falls, CLK rises, DT rises), for CCW the DT edge leads. Both common
+ * Arduino decode styles therefore read the correct direction:
+ *   CLK rising:  DT LOW  → clockwise, DT HIGH → counter-clockwise
+ *   CLK falling: DT HIGH → clockwise, DT LOW  → counter-clockwise
+ *
+ * The four edges are KY040_PHASE_NS apart: a 20-detent EC11-class encoder
+ * turned at its rated 360°/s (60 RPM) spends 50 ms per detent.
+ *
+ * The SW pin is active LOW (HIGH when not pressed).
+ */
+const KY040_PHASE_NS = 12_500_000;
+
+PartSimulationRegistry.register('ky-040', {
+  attachEvents: (element, simulator, getArduinoPinHelper) => {
+    const pinCLK = getArduinoPinHelper('CLK');
+    const pinDT = getArduinoPinHelper('DT');
+    const pinSW = getArduinoPinHelper('SW');
+
+    // ── Bridge board with no timed drives (ESP32): the worker emits the same
+    // 4-edge cycle on its virtual clock, at its own KY040_PHASE_NS spacing
+    // (esp32_worker.py). A board with schedulePinChange uses emitStep. ──
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // DT and SW are passed only when they resolved. The ESP32 shim requires
+    // dt_pin and raises without it, rather than letting the worker attach a
+    // half-wired encoder that reads dead; sw_pin is genuinely optional there.
+    const esp = simulator as any;
+    const handledNatively =
+      pinCLK !== null &&
+      typeof simulator.schedulePinChange !== 'function' &&
+      typeof esp.registerSensor === 'function' &&
+      esp.registerSensor('ky-040', pinCLK, {
+        ...(pinDT === null ? {} : { dt_pin: pinDT }),
+        ...(pinSW === null ? {} : { sw_pin: pinSW }),
+      });
+
+    if (handledNatively) {
+      const onCW = () => esp.updateSensor(pinCLK, { step: 'cw' });
+      const onCCW = () => esp.updateSensor(pinCLK, { step: 'ccw' });
+      const onPress = () => esp.updateSensor(pinCLK, { pressed: true });
+      const onRelease = () => esp.updateSensor(pinCLK, { pressed: false });
+      element.addEventListener('rotate-cw', onCW);
+      element.addEventListener('rotate-ccw', onCCW);
+      element.addEventListener('button-press', onPress);
+      element.addEventListener('button-release', onRelease);
+      return () => {
+        element.removeEventListener('rotate-cw', onCW);
+        element.removeEventListener('rotate-ccw', onCCW);
+        element.removeEventListener('button-press', onPress);
+        element.removeEventListener('button-release', onRelease);
+        esp.unregisterSensor(pinCLK);
+      };
+    }
+
+    // ── AVR / RP2040 path: local pin scheduling ──
+    // SW starts HIGH (not pressed, active LOW)
+    if (pinSW !== null) simulator.setPinState(pinSW, true);
+    // CLK and DT start HIGH (idle)
+    if (pinCLK !== null) simulator.setPinState(pinCLK, true);
+    if (pinDT !== null) simulator.setPinState(pinDT, true);
+
+    // Whole ns on the board's clock, which restarts from zero with the MCU. A
+    // step asked for while the previous detent is still turning starts when
+    // that detent ends, as a knob turned on through it would.
+    let turningUntilNs = -Infinity;
+    const unsubscribeReset = simulator.pinManager.onHardReset(() => {
+      turningUntilNs = -Infinity;
+    });
+
+    /**
+     * Emit one full quadrature detent. The leading pin (CLK for CW, DT for
+     * CCW) falls first; the other follows one phase later; both return HIGH
+     * in the same order. Emitting the full 4-edge cycle is what lets both
+     * rising-edge and falling-edge CLK decoders read the direction — the
+     * previous single-pulse emission (double CLK falling edge with
+     * contradictory DT levels) broke falling-edge sketches.
+     *
+     * Transitions are scheduled on the board's simulated clock, not wall-clock
+     * setTimeout: a setTimeout edge can fall entirely inside one AVR burst
+     * between animation frames and never be sampled by digitalRead.
+     */
+    function emitStep(cw: boolean) {
+      if (pinCLK === null) return;
+      if (typeof simulator.schedulePinChange !== 'function') {
+        throw new Error('[KY-040] simulator has no schedulePinChange — cannot time the quadrature step');
+      }
+      const leadPin = cw ? pinCLK : pinDT;
+      const lagPin = cw ? pinDT : pinCLK;
+
+      const nowNs = Math.round(simNowS(simulator) * 1e9);
+      const startNs = Math.max(nowNs, turningUntilNs) - nowNs;
+      turningUntilNs = nowNs + startNs + 4 * KY040_PHASE_NS;
+      const edges: [number | null, boolean, number][] = [
+        [leadPin, false, startNs],
+        [lagPin, false, startNs + KY040_PHASE_NS],
+        [leadPin, true, startNs + 2 * KY040_PHASE_NS],
+        [lagPin, true, startNs + 3 * KY040_PHASE_NS],
+      ];
+      for (const [pin, level, delayNs] of edges) {
+        if (pin === null) continue;
+        if (delayNs === 0) simulator.setPinState(pin, level);
+        else drivePinAfter(simulator, pin, level, delayNs / 1e9);
+      }
+    }
+
+    const onCW = () => emitStep(true); // CLK leads DT
+    const onCCW = () => emitStep(false); // DT leads CLK
+    const onPress = () => {
+      if (pinSW !== null) simulator.setPinState(pinSW, false);
+    };
+    const onRelease = () => {
+      if (pinSW !== null) simulator.setPinState(pinSW, true);
+    };
+
+    element.addEventListener('rotate-cw', onCW);
+    element.addEventListener('rotate-ccw', onCCW);
+    element.addEventListener('button-press', onPress);
+    element.addEventListener('button-release', onRelease);
+
+    return () => {
+      element.removeEventListener('rotate-cw', onCW);
+      element.removeEventListener('rotate-ccw', onCCW);
+      element.removeEventListener('button-press', onPress);
+      element.removeEventListener('button-release', onRelease);
+      unsubscribeReset();
+    };
+  },
+});
+
+// ─── Biaxial Stepper Motor ────────────────────────────────────────────────────
+
+/**
+ * Biaxial stepper motor — monitors 8 coil pins for two independent motors.
+ *
+ * Motor 1 pins: A1-, A1+, B1+, B1-  →  outerHandAngle
+ * Motor 2 pins: A2-, A2+, B2+, B2-  →  innerHandAngle
+ *
+ * Full-step decode: each motor uses the same 4-step lookup table as
+ * the single stepper-motor. 1.8° per step.
+ */
+PartSimulationRegistry.register('biaxial-stepper', {
+  attachEvents: (element, simulator, getArduinoPinHelper) => {
+    const pinManager = (simulator as any).pinManager;
+    if (!pinManager) return () => {};
+
+    const el = element as any;
+    const STEP_ANGLE = 1.8;
+
+    function makeMotorTracker(
+      pinAminus: number | null,
+      pinAplus: number | null,
+      pinBplus: number | null,
+      pinBminus: number | null,
+      setAngle: (deg: number) => void,
+    ) {
+      let aMinus = false,
+        aPlus = false,
+        bPlus = false,
+        bMinus = false;
+      let cumAngle = 0;
+      let prevField = Number.NaN;
+      const unsubs: (() => void)[] = [];
+
+      // Rotor follows the net magnetic-field vector of the two coils — works
+      // for wave, two-phase full-step and half-step drive alike.
+      function onCoilChange() {
+        const a = (aPlus ? 1 : 0) - (aMinus ? 1 : 0);
+        const b = (bPlus ? 1 : 0) - (bMinus ? 1 : 0);
+        if (a === 0 && b === 0) return;
+        const field = Math.atan2(b, a);
+        if (Number.isNaN(prevField)) {
+          prevField = field;
+          return;
+        }
+        let delta = field - prevField;
+        while (delta > Math.PI) delta -= 2 * Math.PI;
+        while (delta < -Math.PI) delta += 2 * Math.PI;
+        prevField = field;
+        cumAngle += (delta / (Math.PI / 2)) * STEP_ANGLE;
+        setAngle(((cumAngle % 360) + 360) % 360);
+      }
+
+      if (pinAminus !== null)
+        unsubs.push(
+          pinManager.onPinChange(pinAminus, (_: number, s: boolean) => {
+            aMinus = s;
+            onCoilChange();
+          }),
+        );
+      if (pinAplus !== null)
+        unsubs.push(
+          pinManager.onPinChange(pinAplus, (_: number, s: boolean) => {
+            aPlus = s;
+            onCoilChange();
+          }),
+        );
+      if (pinBplus !== null)
+        unsubs.push(
+          pinManager.onPinChange(pinBplus, (_: number, s: boolean) => {
+            bPlus = s;
+            onCoilChange();
+          }),
+        );
+      if (pinBminus !== null)
+        unsubs.push(
+          pinManager.onPinChange(pinBminus, (_: number, s: boolean) => {
+            bMinus = s;
+            onCoilChange();
+          }),
+        );
+
+      return () => unsubs.forEach((u) => u());
+    }
+
+    const cleanup1 = makeMotorTracker(
+      getArduinoPinHelper('A1-'),
+      getArduinoPinHelper('A1+'),
+      getArduinoPinHelper('B1+'),
+      getArduinoPinHelper('B1-'),
+      (deg) => {
+        el.outerHandAngle = deg;
+      },
+    );
+    const cleanup2 = makeMotorTracker(
+      getArduinoPinHelper('A2-'),
+      getArduinoPinHelper('A2+'),
+      getArduinoPinHelper('B2+'),
+      getArduinoPinHelper('B2-'),
+      (deg) => {
+        el.innerHandAngle = deg;
+      },
+    );
+
+    return () => {
+      cleanup1();
+      cleanup2();
+    };
+  },
+});
+
+// ─── Membrane Keypad ─────────────────────────────────────────────────────────
+
+/**
+ * 4×4 membrane keypad, modeled as the passive switch matrix it is: eight
+ * nodes (4 rows, 4 columns) that a pressed key shorts together. Whatever the
+ * sketch does with those pins — drive rows and read columns, drive columns and
+ * read rows (what `Keypad.h` does), park the idle side at high impedance — the
+ * membrane behaves the same, so all of it works here without the part knowing
+ * which idiom is in play.
+ *
+ * That requires knowing each pin's *direction*, not just its PORT level: an
+ * input with a pull-up and an output driving HIGH look identical in the PORT
+ * register but behave completely differently when a key shorts them to a
+ * driven-LOW node. `simulator.getPinMode` / `onPinModeChange` supply it.
+ */
+PartSimulationRegistry.register('membrane-keypad', {
+  attachEvents: (element, simulator, getArduinoPinHelper) => {
+    // Node order is rows 0-3 then columns 0-3, so a key at (row, column)
+    // shorts node `row` to node `4 + column`.
+    const nodePins = [
+      getArduinoPinHelper('R1'), getArduinoPinHelper('R2'),
+      getArduinoPinHelper('R3'), getArduinoPinHelper('R4'),
+      getArduinoPinHelper('C1'), getArduinoPinHelper('C2'),
+      getArduinoPinHelper('C3'), getArduinoPinHelper('C4'),
+    // An unwired pin resolves to null; a pin whose trace ends at GND resolves
+    // to -1. Both mean "no MCU pin here" — the node still conducts through the
+    // membrane, it just has nothing to read or drive it.
+    ].map((pin) => (pin === null || pin < 0 ? null : pin));
+
+    const keyNodes = (e: Event): { row: number; column: number } => {
+      const { key, row, column } = (e as CustomEvent).detail;
+      if (!Number.isInteger(row) || row < 0 || row > 3 ||
+          !Number.isInteger(column) || column < 0 || column > 3) {
+        throw new Error(`membrane-keypad: key '${key}' has no position on a 4×4 matrix`);
+      }
+      return { row, column };
+    };
+
+    // ── Bridge boards: the matrix lives in the backend worker, which sees every
+    // row/column output and direction change synchronously and can settle
+    // the columns within the firmware's scan; a frontend round trip cannot.
+    // The worker model is keyed on R1 and gets the other nodes by name; the
+    // part only forwards the pressed-key set. ──
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const esp = simulator as any;
+    const [pinR1, ...rest] = nodePins;
+    const nodeProps: Record<string, number> = {};
+    ['r2_pin', 'r3_pin', 'r4_pin', 'c1_pin', 'c2_pin', 'c3_pin', 'c4_pin'].forEach((name, i) => {
+      const pin = rest[i];
+      if (pin !== null) nodeProps[name] = pin;
+    });
+    // AVR's registerSensor returns false (it models nothing natively), so an
+    // unwired R1 on ESP32 also lands on the local path below and is refused.
+    const handledNatively =
+      pinR1 !== null &&
+      typeof esp.registerSensor === 'function' &&
+      esp.registerSensor('membrane-keypad', pinR1, { ...nodeProps, keys: [] });
+
+    if (handledNatively) {
+      const pressed = new Map<string, [number, number]>();
+      const forward = () => esp.updateSensor(pinR1, { keys: [...pressed.values()] });
+      const onPress = (e: Event) => {
+        const { row, column } = keyNodes(e);
+        pressed.set(`${row},${column}`, [row, column]);
+        forward();
+      };
+      const onRelease = (e: Event) => {
+        const { row, column } = keyNodes(e);
+        pressed.delete(`${row},${column}`);
+        forward();
+      };
+      element.addEventListener('button-press', onPress);
+      element.addEventListener('button-release', onRelease);
+      return () => {
+        element.removeEventListener('button-press', onPress);
+        element.removeEventListener('button-release', onRelease);
+        esp.unregisterSensor(pinR1);
+      };
+    }
+
+    const sim = simulator as unknown as {
+      getPinMode?: (pin: number) => string;
+      onPinModeChange?: (pin: number, cb: (mode: string) => void) => (() => void) | null;
+    };
+
+    if (typeof sim.getPinMode !== 'function' || typeof sim.onPinModeChange !== 'function') {
+      // Of the in-browser simulators only AVR exposes pin directions. Refuse the interaction
+      // rather than silently mis-scanning — but not at attach time, which also
+      // runs on an idle canvas with a stub simulator, where throwing would take
+      // the whole component tree down.
+      const refuse = () => {
+        if (simulator.isRunning()) {
+          throw new Error('membrane-keypad requires the AVR pin-direction API; board unsupported');
+        }
+      };
+      element.addEventListener('button-press', refuse);
+      element.addEventListener('button-release', refuse);
+      return () => {
+        element.removeEventListener('button-press', refuse);
+        element.removeEventListener('button-release', refuse);
+      };
+    }
+    const getPinMode = sim.getPinMode.bind(simulator);
+    const onPinModeChange = sim.onPinModeChange.bind(simulator);
+
+    const pressedKeys = new Set<string>(); // 'row,column'
+    const warnedConflicts = new Set<string>();
+
+    /**
+     * Resolve every node's level from the pressed keys and the MCU's current
+     * pin directions, then drive the levels back onto the pins the MCU is
+     * reading. Nodes shorted together by pressed keys form one group and share
+     * a single level — which is also why ghosting falls out naturally: three
+     * pressed keys can bridge a fourth, phantom, key's row and column, exactly
+     * as a diodeless keypad does in hardware.
+     */
+    const recompute = () => {
+      const modes = nodePins.map((pin) => (pin === null ? 'input' : getPinMode(pin)));
+
+      const group = [0, 1, 2, 3, 4, 5, 6, 7];
+      const find = (n: number): number => (group[n] === n ? n : (group[n] = find(group[n])));
+      for (const key of pressedKeys) {
+        const [row, column] = key.split(',').map(Number);
+        group[find(row)] = find(4 + column);
+      }
+
+      const drivenLow = new Set<number>();
+      const drivenHigh = new Set<number>();
+      for (let node = 0; node < 8; node++) {
+        if (modes[node] === 'output-low') drivenLow.add(find(node));
+        else if (modes[node] === 'output-high') drivenHigh.add(find(node));
+      }
+      const level = new Map<number, boolean>();
+      for (const root of drivenHigh) level.set(root, true);
+      for (const root of drivenLow) {
+        if (level.has(root)) {
+          const members = [0, 1, 2, 3, 4, 5, 6, 7].filter((n) => find(n) === root).join(',');
+          if (!warnedConflicts.has(members)) {
+            warnedConflicts.add(members);
+            console.warn(
+              `membrane-keypad: a pressed key shorts a pin driving HIGH to one driving LOW ` +
+                `(nodes ${members}); LOW wins, as it would on hardware`,
+            );
+          }
+        }
+        level.set(root, false);
+      }
+
+      for (let node = 0; node < 8; node++) {
+        const pin = nodePins[node];
+        if (pin === null) continue;
+        const mode = modes[node];
+        // Never write a pin the MCU is driving — the sketch owns it.
+        if (mode !== 'input' && mode !== 'input-pullup') continue;
+        // A group nobody drives idles HIGH: either a pull-up holds it, or it
+        // floats and the sketch reads it as not-pressed.
+        simulator.setPinState(pin, level.get(find(node)) ?? true);
+      }
+    };
+
+    const unsubs: (() => void)[] = [];
+    for (const pin of nodePins) {
+      if (pin === null) continue;
+      const off = onPinModeChange(pin, recompute);
+      if (off) unsubs.push(off);
+    }
+
+    const onPress = (e: Event) => {
+      const { row, column } = keyNodes(e);
+      pressedKeys.add(`${row},${column}`);
+      recompute();
+    };
+    const onRelease = (e: Event) => {
+      const { row, column } = keyNodes(e);
+      pressedKeys.delete(`${row},${column}`);
+      recompute();
+    };
+
+    element.addEventListener('button-press', onPress);
+    element.addEventListener('button-release', onRelease);
+    recompute(); // seed the idle levels
+
+    return () => {
+      unsubs.forEach((off) => off());
+      element.removeEventListener('button-press', onPress);
+      element.removeEventListener('button-release', onRelease);
+    };
+  },
+});
+
+// ─── Rotary Dialer ───────────────────────────────────────────────────────────
+
+/**
+ * Rotary phone dialer — fires PULSE/DIAL pin signals matching vintage
+ * PSTN rotary-dial behaviour:
+ *   DIAL goes LOW while the dial is rotating and HIGH when done.
+ *   PULSE fires n pulses (digit 0 → 10 pulses) at ~100 ms intervals.
+ */
+PartSimulationRegistry.register('rotary-dialer', {
+  attachEvents: (element, simulator, getArduinoPinHelper) => {
+    const dialPin = getArduinoPinHelper('DIAL');
+    const pulsePin = getArduinoPinHelper('PULSE');
+    if (dialPin === null || pulsePin === null) return () => {};
+
+    // Idle: both HIGH (active LOW signalling)
+    simulator.setPinState(dialPin, true);
+    simulator.setPinState(pulsePin, true);
+
+    const onDialStart = () => {
+      simulator.setPinState(dialPin, false); // LOW = dialing in progress
+    };
+
+    const onDialEnd = (e: Event) => {
+      const digit = (e as CustomEvent).detail.digit as number;
+      const pulseCount = digit === 0 ? 10 : digit;
+      let i = 0;
+      const firePulse = () => {
+        if (i < pulseCount) {
+          simulator.setPinState(pulsePin, false); // PULSE LOW
+          setTimeout(() => {
+            simulator.setPinState(pulsePin, true); // PULSE HIGH
+            i++;
+            setTimeout(firePulse, 60);
+          }, 60);
+        } else {
+          simulator.setPinState(dialPin, true); // DIAL HIGH = done
+          console.log(`[RotaryDialer] dialed ${digit}`);
+        }
+      };
+      setTimeout(firePulse, 100);
+    };
+
+    element.addEventListener('dial-start', onDialStart);
+    element.addEventListener('dial-end', onDialEnd);
+    return () => {
+      element.removeEventListener('dial-start', onDialStart);
+      element.removeEventListener('dial-end', onDialEnd);
+    };
+  },
+});

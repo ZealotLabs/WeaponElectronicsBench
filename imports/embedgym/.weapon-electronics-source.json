@@ -1,0 +1,21 @@
+{
+  "upstream": {
+    "repository": "https://github.com/functions-lab/EmbedGym",
+    "commit": "8776427cabc6249f7ca7e0b9968ae6467552d852",
+    "license": "AGPL-3.0-or-later",
+    "nested_repository": "https://github.com/functions-lab/velxio.git",
+    "nested_commit": "cdb2f7e882e6a2e1a455af806dd14adc22263aba"
+  },
+  "published_image_tags": {
+    "env": "7e8b15567429",
+    "sim": "e3c46d57f016",
+    "esp-cloud": "eba0fa7f6cca"
+  },
+  "baseline_tasks": [
+    "gps_latlon",
+    "mpu6050_read_i2c",
+    "hcsr04_find_distance",
+    "l298n_single_motor_forward"
+  ],
+  "scope": "Raw sensor/actuator driver baselines. They do not establish target fusion, weapon aiming, closed-loop gimbal stabilization, terminal guidance, or system readiness."
+}

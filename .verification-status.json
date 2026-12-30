@@ -1,0 +1,194 @@
+{
+  "firmware": {
+    "gps_latlon_hold_on_fix_loss": [
+      {
+        "target": "atmega328p_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 14 passed, 0 failed",
+        "task_sha256": "4d58687db383b60d8f7c3359e377c6c05ea8d85be9c7c6963909b2668d18cdbd"
+      },
+      {
+        "target": "nrf52840_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 14 passed, 0 failed",
+        "task_sha256": "4d58687db383b60d8f7c3359e377c6c05ea8d85be9c7c6963909b2668d18cdbd"
+      },
+      {
+        "target": "esp32s3_espidf",
+        "status": "pass",
+        "evidence": "PASS \u2014 14 passed, 0 failed",
+        "task_sha256": "4d58687db383b60d8f7c3359e377c6c05ea8d85be9c7c6963909b2668d18cdbd"
+      },
+      {
+        "target": "atmega2560_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 14 passed, 0 failed",
+        "task_sha256": "4d58687db383b60d8f7c3359e377c6c05ea8d85be9c7c6963909b2668d18cdbd"
+      },
+      {
+        "target": "nrf52840_zephyr",
+        "status": "pass",
+        "evidence": "PASS \u2014 14 passed, 0 failed",
+        "task_sha256": "4d58687db383b60d8f7c3359e377c6c05ea8d85be9c7c6963909b2668d18cdbd"
+      },
+      {
+        "target": "esp32s3_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 14 passed, 0 failed",
+        "task_sha256": "4d58687db383b60d8f7c3359e377c6c05ea8d85be9c7c6963909b2668d18cdbd"
+      }
+    ],
+    "hcsr04_find_distance": [
+      {
+        "target": "atmega2560_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 5 passed, 0 failed",
+        "task_sha256": "f50f34d2a2d1e0266000cf42d7bc8ad961944b1ca2df9713480763698b7cee7c"
+      },
+      {
+        "target": "esp32s3_espidf",
+        "status": "pass",
+        "evidence": "PASS \u2014 5 passed, 0 failed",
+        "task_sha256": "f50f34d2a2d1e0266000cf42d7bc8ad961944b1ca2df9713480763698b7cee7c"
+      },
+      {
+        "target": "atmega328p_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 5 passed, 0 failed",
+        "task_sha256": "f50f34d2a2d1e0266000cf42d7bc8ad961944b1ca2df9713480763698b7cee7c"
+      },
+      {
+        "target": "nrf52840_zephyr",
+        "status": "pass",
+        "evidence": "PASS \u2014 5 passed, 0 failed",
+        "task_sha256": "f50f34d2a2d1e0266000cf42d7bc8ad961944b1ca2df9713480763698b7cee7c"
+      },
+      {
+        "target": "nrf52840_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 5 passed, 0 failed",
+        "task_sha256": "f50f34d2a2d1e0266000cf42d7bc8ad961944b1ca2df9713480763698b7cee7c"
+      },
+      {
+        "target": "esp32s3_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 5 passed, 0 failed",
+        "task_sha256": "f50f34d2a2d1e0266000cf42d7bc8ad961944b1ca2df9713480763698b7cee7c"
+      }
+    ],
+    "mpu6050_read_i2c": [
+      {
+        "target": "esp32s3_espidf",
+        "status": "pass",
+        "evidence": "PASS \u2014 2 passed, 0 failed",
+        "task_sha256": "59365f439fb9e5132dd473bb1f5532b4c3da673c6e66bb656a43b31481c14b82"
+      },
+      {
+        "target": "nrf52840_zephyr",
+        "status": "pass",
+        "evidence": "PASS \u2014 2 passed, 0 failed",
+        "task_sha256": "59365f439fb9e5132dd473bb1f5532b4c3da673c6e66bb656a43b31481c14b82"
+      },
+      {
+        "target": "atmega2560_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 2 passed, 0 failed",
+        "task_sha256": "59365f439fb9e5132dd473bb1f5532b4c3da673c6e66bb656a43b31481c14b82"
+      },
+      {
+        "target": "atmega328p_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 2 passed, 0 failed",
+        "task_sha256": "59365f439fb9e5132dd473bb1f5532b4c3da673c6e66bb656a43b31481c14b82"
+      },
+      {
+        "target": "esp32s3_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 2 passed, 0 failed",
+        "task_sha256": "59365f439fb9e5132dd473bb1f5532b4c3da673c6e66bb656a43b31481c14b82"
+      },
+      {
+        "target": "nrf52840_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 2 passed, 0 failed",
+        "task_sha256": "59365f439fb9e5132dd473bb1f5532b4c3da673c6e66bb656a43b31481c14b82"
+      }
+    ],
+    "gps_latlon": [
+      {
+        "target": "atmega328p_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 6 passed, 0 failed",
+        "task_sha256": "cbcacc7c5ad91240f2ef361204a2ab1f7679adf8224ad3557844d8ccf950b903"
+      },
+      {
+        "target": "esp32s3_espidf",
+        "status": "pass",
+        "evidence": "PASS \u2014 6 passed, 0 failed",
+        "task_sha256": "cbcacc7c5ad91240f2ef361204a2ab1f7679adf8224ad3557844d8ccf950b903"
+      },
+      {
+        "target": "nrf52840_zephyr",
+        "status": "pass",
+        "evidence": "PASS \u2014 6 passed, 0 failed",
+        "task_sha256": "cbcacc7c5ad91240f2ef361204a2ab1f7679adf8224ad3557844d8ccf950b903"
+      },
+      {
+        "target": "nrf52840_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 6 passed, 0 failed",
+        "task_sha256": "cbcacc7c5ad91240f2ef361204a2ab1f7679adf8224ad3557844d8ccf950b903"
+      },
+      {
+        "target": "esp32s3_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 6 passed, 0 failed",
+        "task_sha256": "cbcacc7c5ad91240f2ef361204a2ab1f7679adf8224ad3557844d8ccf950b903"
+      },
+      {
+        "target": "atmega2560_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 6 passed, 0 failed",
+        "task_sha256": "cbcacc7c5ad91240f2ef361204a2ab1f7679adf8224ad3557844d8ccf950b903"
+      }
+    ],
+    "l298n_single_motor_forward": [
+      {
+        "target": "atmega2560_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 16 passed, 0 failed",
+        "task_sha256": "9fadb68af6124419839d3b5715e974216dbdacc71cf6d526b81d67ab852b9dbd"
+      },
+      {
+        "target": "atmega328p_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 16 passed, 0 failed",
+        "task_sha256": "9fadb68af6124419839d3b5715e974216dbdacc71cf6d526b81d67ab852b9dbd"
+      },
+      {
+        "target": "esp32s3_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 16 passed, 0 failed",
+        "task_sha256": "9fadb68af6124419839d3b5715e974216dbdacc71cf6d526b81d67ab852b9dbd"
+      },
+      {
+        "target": "nrf52840_arduino",
+        "status": "pass",
+        "evidence": "PASS \u2014 16 passed, 0 failed",
+        "task_sha256": "9fadb68af6124419839d3b5715e974216dbdacc71cf6d526b81d67ab852b9dbd"
+      },
+      {
+        "target": "esp32s3_espidf",
+        "status": "pass",
+        "evidence": "PASS \u2014 16 passed, 0 failed",
+        "task_sha256": "9fadb68af6124419839d3b5715e974216dbdacc71cf6d526b81d67ab852b9dbd"
+      },
+      {
+        "target": "nrf52840_zephyr",
+        "status": "pass",
+        "evidence": "PASS \u2014 16 passed, 0 failed",
+        "task_sha256": "9fadb68af6124419839d3b5715e974216dbdacc71cf6d526b81d67ab852b9dbd"
+      }
+    ]
+  }
+}

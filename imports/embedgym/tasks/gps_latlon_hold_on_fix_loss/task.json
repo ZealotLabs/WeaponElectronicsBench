@@ -1,0 +1,46 @@
+{
+  "name": "gps_latlon_hold_on_fix_loss",
+  "level": 2,
+  "description": "Read the navigation receiver and print `fix invalid` before the first accepted position. On every later acquisition, emit the signed latitude/longitude once per second with four decimal digits. If the module subsequently reports loss of fix, retain and continue emitting the last accepted position until a subsequent valid fix provides a replacement coordinate. Then emit that new coordinate once per second. This bounded receiver outage task covers reported fix-loss/recovery, not arbitrary corrupted NMEA or silence, target fusion, target tracking or weapon-system decisions.",
+  "serial": [
+    "fix invalid",
+    "Latitude: %.4f Longitude: %.4f"
+  ],
+  "pinout": {
+    "atmega2560_arduino": {
+      "PA1616S GPS Module": {
+        "TX": "D19",
+        "RX": "D18"
+      }
+    },
+    "atmega328p_arduino": {
+      "PA1616S GPS Module": {
+        "TX": "D8",
+        "RX": "D7"
+      }
+    },
+    "esp32s3_espidf": {
+      "PA1616S GPS Module": {
+        "TX": "GPIO4",
+        "RX": "GPIO5"
+      }
+    },
+    "esp32s3_arduino": {
+      "PA1616S GPS Module": {
+        "TX": "GPIO4",
+        "RX": "GPIO5"
+      }
+    },
+    "nrf52840_zephyr": {
+      "PA1616S GPS Module": {
+        "bus": "uart1"
+      }
+    },
+    "nrf52840_arduino": {
+      "PA1616S GPS Module": {
+        "TX": "P1_01",
+        "RX": "P1_02"
+      }
+    }
+  }
+}

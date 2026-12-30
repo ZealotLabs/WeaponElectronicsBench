@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "image": "nvidia/cvdp-sim:v1.0.0",
+  "services": [
+    {
+      "name": "direct",
+      "argv": [
+        "/bin/sh",
+        "-c",
+        "pytest -s -o cache_dir=/sandbox/workspace/code/rundir/harness/.cache /tests/src/test_runner.py -s"
+      ],
+      "environment": {
+        "SIM": "icarus",
+        "TOPLEVEL_LANG": "verilog",
+        "VERILOG_SOURCES": "/sandbox/workspace/code/rtl/16qam_demapper.sv",
+        "TOPLEVEL": "qam16_demapper_interpolated",
+        "MODULE": "test_qam16_demapper_interpolated",
+        "PYTHONPATH": "/tests/src",
+        "HASH": "6-create-a-rtl-of-16qam-demapper",
+        "HOME": "/sandbox/workspace/code/rundir",
+        "XDG_CACHE_HOME": "/sandbox/workspace/code/rundir/.cache"
+      },
+      "workdir": "/sandbox/workspace/code/rundir",
+      "source_mounts": [
+        {
+          "source": "./src",
+          "target": "/src",
+          "read_only": true
+        }
+      ]
+    }
+  ],
+  "workspace_kind": "standard",
+  "execution_limitations": [
+    "hidden_source_read_only_mount_not_enforced",
+    "shared_container_between_services"
+  ]
+}

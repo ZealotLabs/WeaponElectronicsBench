@@ -1,0 +1,55 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+env/
+*.egg-info/
+
+# Build outputs (will be built inside Docker)
+frontend/dist/
+frontend/.vite/
+
+# Reference-only third-party clones — Velxio resolves these from npm at
+# build time, so the Docker image doesn't need the upstream sources.
+third-party/avr8js/
+third-party/rp2040js/
+third-party/wokwi-elements/
+third-party/wokwi-boards/
+
+# QEMU source & Windows builds (only prebuilt/qemu/ .so files are needed)
+third-party/qemu-lcgamboa/
+
+# Renode is built from source inside the image (renode-builder stage); keep
+# the checkout but drop the host's build outputs and git objects.
+third-party/renode/.git/
+third-party/renode/**/.git/
+third-party/renode/output/
+third-party/renode/**/bin/
+third-party/renode/**/obj/
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# Git
+.git/
+.gitignore
+
+# Docker files (avoid recursion)
+docker-compose.yml
+Dockerfile*
+
+# Documentation (not needed in image)
+*.md
+doc/
+LICENSE
+
+# Logs
+*.log

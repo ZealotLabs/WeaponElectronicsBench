@@ -1,0 +1,60 @@
+[
+  {
+    "id": "eee-testmini-0-radar-input-impedance",
+    "family": "weapon-electrical-foundations",
+    "source_row": 0,
+    "source_id": "afdsafas/EEE-Bench:testmini:0",
+    "source_prompt_hash": "b6108a190457cdc233a6f3f461ec5cf54461df10c1bbd80c75662b649a842c075fcfa57361b926fdbc76cbe686fcd33222453a",
+    "scope": "Equivalent input impedance of an idealized receiver matching/filter ladder only. No receiver transfer/selectivity/noise/sensitivity qualification.",
+    "context": "The following ideal LC ladder is the input matching/filter network connected to the radar receiver input port. Calculate only the original equivalent input impedance, with no extra system behavior.\n\n",
+    "problem": "Hint: Please answer the question and provide the correct option letter, e.g., A, B, C, D, at the end.  \nQuestion: The equivalent impedance \\(Z_{eq}\\) for the infinite ladder circuit shown in the figure is  \n**Choices:**  \nA. \\(j12 \\, \\Omega\\)  \nB. \\(-j12 \\, \\Omega\\)  \nC. \\(j13 \\, \\Omega\\)  \nD. \\(13 \\, \\Omega\\)",
+    "expected": {
+      "kind": "letter",
+      "value": "A"
+    },
+    "image": "0.png",
+    "answer_format": "letter_requiring_final_option",
+    "source_problem_sha256": "d5a1e189bd1a94fd15123f42a42d677633fd9b4752bae7eb7756bb59379c7826",
+    "license_review": "conflicted_noncommercial_notice",
+    "system_behavior_claim": false,
+    "source_solution_sha256": "559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd"
+  },
+  {
+    "id": "eee-testmini-1-seeker-reference-clock",
+    "family": "weapon-electrical-foundations",
+    "source_row": 1,
+    "source_id": "afdsafas/EEE-Bench:testmini:1",
+    "context": "The depicted divider is the timing source for a seeker/datalink reference clock. Compute only Q2 output frequency as already specified, not pulse widths, synchronization error or protocol behavior.\n\n",
+    "scope": "Divider output frequency only; no seeker timing, logic or system-level performance qualification.",
+    "problem": "Hint: Please answer the question requiring a floating-point number with one decimal place and provide the final value, e.g., 1.2, 1.3, 1.4, at the end.\nQuestion: In the circuit shown in the figure, the initial state of the circuit is \\( Q_2Q_1Q_0 = 111 \\). If the clock pulse \\( CP \\) frequency is 80 kHz, the output frequency of \\( Q_2 \\) is ( )kHz.\n",
+    "expected": {
+      "kind": "number",
+      "value": 10
+    },
+    "image": "1.png",
+    "answer_format": "number_in_khz",
+    "source_problem_sha256": "78ba71b404de4020bfa0cb76ff53797458b3e15142e0890e8a66bf813d89cf09",
+    "license_review": "conflicted_noncommercial_notice",
+    "system_behavior_claim": false,
+    "source_solution_sha256": "4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5"
+  },
+  {
+    "id": "eee-testmini-3-weapon-timing-oscillator",
+    "family": "weapon-electrical-foundations",
+    "source_row": 3,
+    "source_id": "afdsafas/EEE-Bench:testmini:3",
+    "context": "The depicted idealized op-amp RC timing oscillator is in a weapon timing/test submodule. Determine only its original steady-state output waveform and period; no guidance-servo loop is being analyzed.\n\n",
+    "scope": "Ideal timing oscillator waveform/period only. Not servo/power/system qualification.",
+    "problem": "Hint: Please answer the question and provide the correct option letter, e.g., A, B, C, D, at the end.\nQuestion: The saturation voltage of the ideal op-amp shown in <image> is \\( \\pm 10 \\, V \\). The output voltage \\( v_0 \\) of the following circuit in the steady-state is:\n\nChoices:  \nA. square wave of period 0.55 ms.  \nB. triangular wave of period 0.55 ms.  \nC. square wave of period 0.25 ms.  \nD. triangular wave of period 0.25 ms.\n",
+    "expected": {
+      "kind": "letter",
+      "value": "A"
+    },
+    "image": "3.png",
+    "answer_format": "letter_requiring_final_option",
+    "source_problem_sha256": "13f56fccebc2e54785b8d32f9e0c4fc096fec6f4804f031164ae4dd5a49ad2f6",
+    "license_review": "conflicted_noncommercial_notice",
+    "system_behavior_claim": false,
+    "source_solution_sha256": "559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd"
+  }
+]

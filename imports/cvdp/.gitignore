@@ -1,0 +1,20 @@
+cvdp_*
+*.json
+*.jsonl
+!/example_dataset/*.jsonl
+*.log
+__pycache__
+/.env
+/custom_factory
+work*/
+!/.github/workflows/
+work_*.txt
+/dataset_analysis*
+/refinement_analysis*
+/failure_analysis*/
+/model_sweep_results*
+
+# Retained raw/rewritten selections and imported hidden Cocotb checks.
+!/selected-rows.jsonl
+!/target-payload-modem.jsonl
+!/harness-checks/**
