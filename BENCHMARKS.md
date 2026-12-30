@@ -2,7 +2,10 @@
 
 No model score is claimed for any family below. Each family keeps its original
 verifier and its own workflow; raw component/baseline counts are not combined
-into a weapon-system score.
+into a weapon-system score. Any future model report must retain task coverage,
+model/agent configuration, resource limits, attempted and failed outcomes,
+available cost information, and
+scenario limitations—not only selected successful attempts.
 
 | Problem family | Selected problems | Runnable status | Verification so far |
 |---|---:|---|---|

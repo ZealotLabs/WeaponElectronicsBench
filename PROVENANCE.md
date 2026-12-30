@@ -1,6 +1,9 @@
 # Provenance and scope
 
-WeaponElectronicsBench contains independently sourced component-level problems.
+WeaponElectronicsBench measures model behavior on independently sourced,
+executable component problems. Its purpose is bounded, reproducible evaluation
+of what AI systems can do—not certification of weapon engineering, operational
+effectiveness or autonomous readiness.
 It does not combine their scores into an operational weapon-system score.
 Operational shooter, guidance/control, terminal tracking, aerodynamics and
 cross-subsystem tasks belong in
